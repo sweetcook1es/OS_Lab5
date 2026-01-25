@@ -1,0 +1,15 @@
+services:
+  bot:
+    build: .
+    container_name: moviebot_bot
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      DB_HOST: host.docker.internal
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./src:/app/src:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
