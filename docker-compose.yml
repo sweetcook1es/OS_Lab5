@@ -1,15 +1,52 @@
 services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: moviebot_postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      # внешний порт хост-машины (по умолчанию 5433) → внутренний порт контейнера (5432)
+      - "${DB_EXTERNAL_PORT:-5433}:5432"
+    volumes:
+      # Bind mount для постоянного хранения данных БД на хосте
+      - ./postgres_data:/var/lib/postgresql/data
+      # SQL-скрипт для инициализации БД (выполнится при первом запуске)
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      # проверяет готовность PostgreSQL принимать подключения
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s    # проверять каждые 10 секунд
+      timeout: 5s     # таймаут 5 секунд
+      retries: 5      # 5 попыток перед тем как пометить как unhealthy
+    networks:
+      - moviebot_network  # подключаем контейнер к сети
+
   bot:
     build: .
     container_name: moviebot_bot
+    restart: unless-stopped
+    env_file:
+      - .env
     environment:
       BOT_TOKEN: ${BOT_TOKEN}
-      DB_HOST: host.docker.internal
-      DB_PORT: ${DB_PORT}
+      DB_HOST: postgres
+      DB_PORT: 5432
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
     volumes:
       - ./src:/app/src:ro
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - moviebot_network
+
+networks:
+  moviebot_network:
+    driver: bridge  # контейнеры могут общаться между собой
